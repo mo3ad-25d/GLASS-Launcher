@@ -50,24 +50,19 @@ jobs:
         mv templates/templates/* ~/.local/share/godot/export_templates/4.7.2.stable/
         rm -rf templates Godot_v4.7.2-stable_export_templates.tpz
 
-    - name: Download Android Build Template Manually
+    - name: Install Android Build Template with Timeout
       run: |
-        mkdir -p android
-        cd android
-        git clone -q https://github.com/godotengine/godot.git -b 4.7.2-stable --depth 1 temp
-        # البحث عن مجلد build-src في المسار الصحيح الجديد
-        if [ -d "temp/platform/android/java/build-src" ]; then
-          cp -r temp/platform/android/java/build-src ./build
-        elif [ -d "temp/platform/android/build-src" ]; then
-          cp -r temp/platform/android/build-src ./build
+        # استخدام الأمر الرسمي مع مهلة 10 دقائق
+        timeout 600 ./godot --headless --path . --install-android-build-template 2>&1 | tee install_log.txt
+        echo "=== Install finished with exit code $? ==="
+        # التحقق من وجود مجلد البناء
+        if [ -d "android/build" ]; then
+          echo "✅ تم إنشاء مجلد البناء بنجاح."
+          ls -la android/build
         else
-          echo "لم يتم العثور على build-src، سنبحث عنه..."
-          find temp/platform/android -name "build.gradle" -exec dirname {} \;
+          echo "❌ فشل إنشاء مجلد البناء."
           exit 1
         fi
-        rm -rf temp
-        cd ..
-        ls -la android/build
 
     - name: Fix export presets
       run: |
