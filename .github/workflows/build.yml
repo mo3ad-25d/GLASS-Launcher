@@ -51,12 +51,10 @@ jobs:
 
     - name: Install Android Build Template
       run: |
-        mkdir -p android
-        cd android
-        git clone -q https://github.com/godotengine/godot.git -b 4.7.2-stable --depth 1 temp
-        cp -r temp/platform/android/java/build-src ./build
-        rm -rf temp
-        cd ..
+        # استخدام Godot نفسه لإنشاء القالب
+        ./godot --headless --path . --install-android-build-template
+        # التأكد من وجود مجلد البناء
+        ls -la android/build/
 
     - name: Fix export presets
       run: |
