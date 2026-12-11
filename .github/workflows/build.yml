@@ -1,0 +1,58 @@
+name: Build GLASS Launcher APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Source Code
+      uses: actions/checkout@v4
+
+    - name: Setup Java 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@v3
+
+    - name: Download Godot 4.7.2
+      run: |
+        wget https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+        unzip Godot_v4.7.2-stable_linux.x86_64.zip
+        mv Godot_v4.7.2-stable_linux.x86_64 godot
+        chmod +x godot
+
+    - name: Download Export Templates
+      run: |
+        mkdir -p ~/.local/share/godot/export_templates/4.7.2.stable/
+        wget https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz
+        unzip Godot_v4.7.2-stable_export_templates.tpz -d templates
+        mv templates/templates/* ~/.local/share/godot/export_templates/4.7.2.stable/
+        rm -rf templates Godot_v4.7.2-stable_export_templates.tpz
+
+    - name: Install Android Build Template
+      run: |
+        mkdir -p android
+        cd android
+        git clone https://github.com/godotengine/godot.git -b 4.7.2-stable --depth 1 temp
+        cp -r temp/platform/android/java/build-src ./build
+        rm -rf temp
+        cd ..
+
+    - name: Build APK
+      run: |
+        mkdir -p build
+        ./godot --headless --path . --export-release "Android" build/GLASS.apk || ./godot --headless --path . --export-debug "Android" build/GLASS.apk
+        
+    - name: Upload APK Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: GLASS-Launcher-APK
+        path: build/GLASS.apk
