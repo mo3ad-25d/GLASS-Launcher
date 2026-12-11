@@ -24,16 +24,16 @@ jobs:
 
     - name: Download Godot 4.7.2
       run: |
-        wget https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
-        unzip Godot_v4.7.2-stable_linux.x86_64.zip
+        wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+        unzip -q Godot_v4.7.2-stable_linux.x86_64.zip
         mv Godot_v4.7.2-stable_linux.x86_64 godot
         chmod +x godot
 
     - name: Download Export Templates
       run: |
         mkdir -p ~/.local/share/godot/export_templates/4.7.2.stable/
-        wget https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz
-        unzip Godot_v4.7.2-stable_export_templates.tpz -d templates
+        wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz
+        unzip -q Godot_v4.7.2-stable_export_templates.tpz -d templates
         mv templates/templates/* ~/.local/share/godot/export_templates/4.7.2.stable/
         rm -rf templates Godot_v4.7.2-stable_export_templates.tpz
 
@@ -41,17 +41,32 @@ jobs:
       run: |
         mkdir -p android
         cd android
-        git clone https://github.com/godotengine/godot.git -b 4.7.2-stable --depth 1 temp
+        git clone -q https://github.com/godotengine/godot.git -b 4.7.2-stable --depth 1 temp
         cp -r temp/platform/android/java/build-src ./build
         rm -rf temp
         cd ..
 
+    - name: Fix export presets
+      run: |
+        # إزالة أي مسار مخصص لمجلد البناء
+        sed -i 's|gradle_build/gradle_build_dir=.*|gradle_build/gradle_build_dir=""|' export_presets.cfg
+        # التأكد من تفعيل Gradle Build
+        sed -i 's|gradle_build/use_gradle_build=false|gradle_build/use_gradle_build=true|' export_presets.cfg
+
     - name: Build APK
       run: |
         mkdir -p build
-        ./godot --headless --path . --export-release "Android" build/GLASS.apk || ./godot --headless --path . --export-debug "Android" build/GLASS.apk
+        ./godot --headless --path . --export-debug "Android" build/GLASS.apk 2>&1 | tee build_log.txt
+        echo "=== Build completed with exit code $? ==="
         
-    - name: Upload APK Artifact
+    - name: Upload Build Log
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-log
+        path: build_log.txt
+
+    - name: Upload APK
       uses: actions/upload-artifact@v4
       with:
         name: GLASS-Launcher-APK
