@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
     - name: Checkout Source Code
@@ -29,8 +30,8 @@ jobs:
         rm commandlinetools-linux-11076708_latest.zip
         export ANDROID_HOME=$HOME/android-sdk
         export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin
-        yes | sdkmanager --licenses || true
-        sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+        yes | sdkmanager --licenses > /dev/null 2>&1 || true
+        sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1
         echo "ANDROID_HOME=$HOME/android-sdk" >> $GITHUB_ENV
         echo "PATH=$PATH:$HOME/android-sdk/cmdline-tools/latest/bin" >> $GITHUB_ENV
 
@@ -49,12 +50,24 @@ jobs:
         mv templates/templates/* ~/.local/share/godot/export_templates/4.7.2.stable/
         rm -rf templates Godot_v4.7.2-stable_export_templates.tpz
 
-    - name: Install Android Build Template
+    - name: Download Android Build Template Manually
       run: |
-        # استخدام Godot نفسه لإنشاء القالب
-        ./godot --headless --path . --install-android-build-template
-        # التأكد من وجود مجلد البناء
-        ls -la android/build/
+        mkdir -p android
+        cd android
+        git clone -q https://github.com/godotengine/godot.git -b 4.7.2-stable --depth 1 temp
+        # البحث عن مجلد build-src في المسار الصحيح الجديد
+        if [ -d "temp/platform/android/java/build-src" ]; then
+          cp -r temp/platform/android/java/build-src ./build
+        elif [ -d "temp/platform/android/build-src" ]; then
+          cp -r temp/platform/android/build-src ./build
+        else
+          echo "لم يتم العثور على build-src، سنبحث عنه..."
+          find temp/platform/android -name "build.gradle" -exec dirname {} \;
+          exit 1
+        fi
+        rm -rf temp
+        cd ..
+        ls -la android/build
 
     - name: Fix export presets
       run: |
@@ -64,7 +77,7 @@ jobs:
     - name: Build APK
       run: |
         mkdir -p build
-        ./godot --headless --path . --export-debug "Android" build/GLASS.apk 2>&1 | tee build_log.txt
+        timeout 600 ./godot --headless --path . --export-debug "Android" build/GLASS.apk 2>&1 | tee build_log.txt
         echo "=== Build completed with exit code $? ==="
 
     - name: Upload Build Log
